@@ -3,16 +3,17 @@
 import { useMemo, useState } from "react";
 import {
   Globe,
+  Layers,
   LayoutGrid,
   List,
   RotateCcw,
   Search,
   X,
 } from "lucide-react";
+import { STACK_CATEGORIES, getTechBadgeClass } from "@/lib/github";
 import { FeaturedProjects } from "./FeaturedProjects";
 import { LanguageStats } from "./LanguageStats";
 import { ProjectCard } from "./ProjectCard";
-import { ProjectModal } from "./ProjectModal";
 import type {
   ProjectCategory,
   ProjectRepo,
@@ -24,27 +25,15 @@ interface ProjectsExplorerProps {
   projects: ProjectRepo[];
 }
 
-const CATEGORIES: ProjectCategory[] = [
-  "All",
-  "React & Next.js",
-  "Apps & SaaS",
-  "JavaScript",
-  "Motion & UI",
-  "HTML & CSS",
-  "Practice & Misc",
-];
-
 export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<ProjectCategory>("All");
   const [language, setLanguage] = useState("All");
+  const [selectedTech, setSelectedTech] = useState("All");
   const [sortBy, setSortBy] = useState<SortOption>("updated");
   const [liveOnly, setLiveOnly] = useState(false);
   const [hideForks, setHideForks] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
-  const [selectedProject, setSelectedProject] = useState<ProjectRepo | null>(
-    null
-  );
 
   const featured = useMemo(
     () => projects.filter((p) => p.isFeatured).slice(0, 6),
@@ -65,16 +54,38 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
     return map;
   }, [projects]);
 
+  const activeCategories = useMemo(
+    () => STACK_CATEGORIES.filter((c) => c === "All" || (categoryCounts.get(c) ?? 0) > 0),
+    [categoryCounts]
+  );
+
+  // Top technologies detected across all repos
+  const techCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of projects) {
+      for (const tech of p.techStack) {
+        if (tech === "Google Fonts" || tech === "DOM API" || tech === "ESLint" || tech === "PostCSS") {
+          continue;
+        }
+        map.set(tech, (map.get(tech) ?? 0) + 1);
+      }
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 16);
+  }, [projects]);
+
   const filteredProjects = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = projects.filter((p) => {
       if (category !== "All" && p.category !== category) return false;
       if (language !== "All" && p.language !== language) return false;
+      if (selectedTech !== "All" && !p.techStack.includes(selectedTech)) return false;
       if (liveOnly && !p.homepageUrl) return false;
       if (hideForks && p.isFork) return false;
       if (q) {
         const haystack =
-          `${p.name} ${p.displayName} ${p.summary} ${p.language} ${p.category} ${p.topics.join(" ")}`.toLowerCase();
+          `${p.name} ${p.displayName} ${p.summary} ${p.language} ${p.category} ${p.techStack.join(" ")} ${p.topics.join(" ")}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       return true;
@@ -110,12 +121,13 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
         break;
     }
     return sorted;
-  }, [projects, query, category, language, liveOnly, hideForks, sortBy]);
+  }, [projects, query, category, language, selectedTech, liveOnly, hideForks, sortBy]);
 
   const hasActiveFilters =
     query.trim() !== "" ||
     category !== "All" ||
     language !== "All" ||
+    selectedTech !== "All" ||
     liveOnly ||
     hideForks;
 
@@ -123,6 +135,7 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
     setQuery("");
     setCategory("All");
     setLanguage("All");
+    setSelectedTech("All");
     setLiveOnly(false);
     setHideForks(false);
     setSortBy("updated");
@@ -137,14 +150,14 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
   };
 
   const statusMessage = `Showing ${filteredProjects.length} of ${projects.length} projects${
-    category !== "All" ? ` in ${category}` : ""
-  }${language !== "All" ? ` written in ${language}` : ""}${
-    liveOnly ? " with live demos" : ""
-  }.`;
+    category !== "All" ? ` classified as ${category}` : ""
+  }${selectedTech !== "All" ? ` using ${selectedTech}` : ""}${
+    language !== "All" ? ` written in ${language}` : ""
+  }${liveOnly ? " with live demos" : ""}.`;
 
   return (
     <>
-      <FeaturedProjects projects={featured} onSelect={setSelectedProject} />
+      <FeaturedProjects projects={featured} />
 
       <LanguageStats
         projects={projects}
@@ -166,7 +179,7 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
               All GitHub Projects
             </h2>
             <p className="mt-1 text-sm text-muted">
-              Complete directory of every public repository — click any title for details or preview.
+              Every project is automatically classified by what&apos;s used in its repo. Click any card to open its full page.
             </p>
           </div>
           <p className="font-mono text-xs text-muted">
@@ -193,7 +206,7 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name, tech, keyword..."
+                placeholder="Search projects, frameworks, libraries (e.g. React, Tailwind, GSAP)..."
                 className="h-10 w-full rounded-xl border border-border-subtle bg-surface-elevated pr-9 pl-10 text-sm text-foreground placeholder:text-muted focus:border-sky-500 focus:outline-none"
               />
               {query && (
@@ -210,7 +223,7 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
 
             <div className="flex items-center gap-2">
               <label htmlFor="language-filter" className="visually-hidden">
-                Filter by language
+                Filter by primary language
               </label>
               <select
                 id="language-filter"
@@ -280,10 +293,61 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
             </div>
           </div>
 
-          {/* Category chips & quick toggles */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by category">
-              {CATEGORIES.map((cat) => {
+          {/* Stack Classification chips */}
+          <div className="mt-4 border-t border-border-subtle pt-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <Layers className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
+                Classify by Stack
+              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLiveOnly((v) => !v)}
+                  aria-pressed={liveOnly}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                    liveOnly
+                      ? "border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                      : "border-border-subtle bg-surface-elevated text-muted hover:text-foreground"
+                  }`}
+                >
+                  <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                  Live with screenshot
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setHideForks((v) => !v)}
+                  aria-pressed={hideForks}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                    hideForks
+                      ? "border-sky-500 bg-sky-500/15 text-foreground"
+                      : "border-border-subtle bg-surface-elevated text-muted hover:text-foreground"
+                  }`}
+                >
+                  Hide forks
+                </button>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-sky-500 hover:bg-sky-500/10"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    Reset all
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label="Classify projects by stack"
+            >
+              {activeCategories.map((cat) => {
                 const count = categoryCounts.get(cat) ?? 0;
                 const active = category === cat;
                 return (
@@ -306,50 +370,49 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
                 );
               })}
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Filter by exact Technology Used */}
+          <div className="mt-4 border-t border-border-subtle pt-3.5">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+              Filter by Technology Used
+            </p>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by technology">
               <button
                 type="button"
-                onClick={() => setLiveOnly((v) => !v)}
-                aria-pressed={liveOnly}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  liveOnly
-                    ? "border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                    : "border-border-subtle bg-surface-elevated text-muted hover:text-foreground"
-                }`}
-              >
-                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                Live only
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setHideForks((v) => !v)}
-                aria-pressed={hideForks}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  hideForks
+                onClick={() => setSelectedTech("All")}
+                aria-pressed={selectedTech === "All"}
+                className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                  selectedTech === "All"
                     ? "border-sky-500 bg-sky-500/15 text-foreground"
                     : "border-border-subtle bg-surface-elevated text-muted hover:text-foreground"
                 }`}
               >
-                Hide forks
+                All Tech
               </button>
-
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-sky-500 hover:bg-sky-500/10"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  Reset
-                </button>
-              )}
+              {techCounts.map(([tech, count]) => {
+                const active = selectedTech === tech;
+                return (
+                  <button
+                    key={tech}
+                    type="button"
+                    onClick={() => setSelectedTech(active ? "All" : tech)}
+                    aria-pressed={active}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                      active
+                        ? "border-sky-500 bg-sky-500/15 text-foreground ring-1 ring-sky-500/40"
+                        : `${getTechBadgeClass(tech)} hover:brightness-110`
+                    }`}
+                  >
+                    <span>{tech}</span>
+                    <span className="font-mono text-[10px] opacity-75">{count}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Single screen reader live region for filter/sort updates */}
         <p role="status" className="visually-hidden">
           {statusMessage}
         </p>
@@ -360,7 +423,7 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
               No projects matched your filters
             </p>
             <p className="mt-1 text-sm text-muted">
-              Try clearing the search query or switching back to all categories.
+              Try clearing the search query or switching back to all stacks.
             </p>
             <button
               type="button"
@@ -372,13 +435,12 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
             </button>
           </div>
         ) : viewMode === "grid" ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filteredProjects.map((project) => (
               <ProjectCard
                 key={project.name}
                 project={project}
                 viewMode="grid"
-                onSelect={setSelectedProject}
               />
             ))}
           </div>
@@ -389,17 +451,11 @@ export function ProjectsExplorer({ projects }: ProjectsExplorerProps) {
                 key={project.name}
                 project={project}
                 viewMode="list"
-                onSelect={setSelectedProject}
               />
             ))}
           </div>
         )}
       </section>
-
-      <ProjectModal
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-      />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { formatShortDate } from "@/lib/github";
 import type { GitHubProfile } from "@/lib/types";
@@ -45,9 +46,9 @@ export function Footer({ profile, source, syncedAt }: FooterProps) {
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           )}
-          <a href="#top" className="transition hover:text-foreground">
+          <Link href="/#top" className="transition hover:text-foreground">
             Back to top &uarr;
-          </a>
+          </Link>
         </div>
       </div>
     </footer>

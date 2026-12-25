@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Code2, ExternalLink } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -14,8 +15,8 @@ export function Navbar({ username, profileUrl, repoCount }: NavbarProps) {
       style={{ backgroundColor: "var(--surface-header)" }}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <a
-          href="#top"
+        <Link
+          href="/"
           className="inline-flex items-center gap-2.5 font-semibold tracking-tight text-foreground"
         >
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-500 ring-1 ring-sky-500/30">
@@ -27,21 +28,21 @@ export function Navbar({ username, profileUrl, repoCount }: NavbarProps) {
           <span className="hidden rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 font-mono text-[11px] text-muted sm:inline-flex">
             {repoCount} repos
           </span>
-        </a>
+        </Link>
 
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-6 text-sm font-medium text-muted md:flex"
         >
-          <a href="#featured" className="transition hover:text-foreground">
+          <Link href="/#featured" className="transition hover:text-foreground">
             Featured
-          </a>
-          <a href="#projects" className="transition hover:text-foreground">
+          </Link>
+          <Link href="/#projects" className="transition hover:text-foreground">
             All Projects
-          </a>
-          <a href="#stats" className="transition hover:text-foreground">
+          </Link>
+          <Link href="/#stats" className="transition hover:text-foreground">
             Insights
-          </a>
+          </Link>
         </nav>
 
         <div className="flex items-center gap-2.5">
